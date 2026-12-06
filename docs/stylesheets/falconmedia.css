@@ -1,0 +1,95 @@
+:root {
+  --fm-navy: #00283d;
+  --fm-blue: #0085ca;
+  --fm-blue-light: #4fb3e8;
+  --fm-grey: #f5f6f8;
+}
+
+[data-md-color-scheme="default"] {
+  --md-primary-fg-color: #ffffff;
+  --md-primary-fg-color--light: #ffffff;
+  --md-primary-fg-color--dark: var(--fm-grey);
+  --md-primary-bg-color: var(--fm-navy);
+  --md-primary-bg-color--light: rgba(0, 40, 61, 0.7);
+  --md-accent-fg-color: var(--fm-blue);
+  --md-typeset-a-color: #006da6;
+  --md-default-fg-color: var(--fm-navy);
+  --md-code-bg-color: var(--fm-grey);
+  --md-footer-bg-color: var(--fm-navy);
+  --md-footer-bg-color--dark: #001a28;
+}
+
+[data-md-color-scheme="slate"] {
+  --md-hue: 205;
+  --md-default-bg-color: #0b1a24;
+  --md-primary-fg-color: #00283d;
+  --md-primary-fg-color--light: #00283d;
+  --md-primary-fg-color--dark: #001a28;
+  --md-primary-bg-color: #ffffff;
+  --md-accent-fg-color: var(--fm-blue-light);
+  --md-typeset-a-color: var(--fm-blue-light);
+  --md-footer-bg-color: #001a28;
+  --md-footer-bg-color--dark: #00111a;
+}
+
+[data-md-color-scheme="default"] .md-header {
+  border-bottom: 3px solid var(--fm-blue);
+}
+
+[data-md-color-scheme="default"] .md-tabs,
+[data-md-color-scheme="default"] .md-search__input {
+  background-color: var(--fm-grey);
+}
+
+.md-header__topic:first-child {
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.md-typeset h1,
+.md-typeset h2 {
+  font-weight: 800;
+  color: var(--md-default-fg-color);
+}
+
+.fm-hero {
+  text-align: center;
+  padding: 2rem 0 1rem;
+}
+
+.fm-hero h1 {
+  margin: 1.5rem 0 0.5rem;
+}
+
+.fm-hero__logo {
+  width: min(28rem, 90%);
+}
+
+[data-md-color-scheme="slate"] .fm-hero__logo {
+  background: #ffffff;
+  border-radius: 0.6rem;
+  padding: 1rem 1.25rem;
+}
+
+.md-typeset .grid.cards > ul > li {
+  border-radius: 0.5rem;
+  border-top: 3px solid var(--fm-blue);
+}
+
+[data-md-color-scheme="default"] .md-typeset .grid.cards > ul > li {
+  background: var(--fm-grey);
+}
+
+.md-typeset .grid.cards > ul > li:hover {
+  border-color: var(--fm-blue);
+  box-shadow: 0 0.2rem 0.8rem rgba(0, 40, 61, 0.15);
+}
+
+.md-typeset .grid.cards .twemoji {
+  color: var(--fm-blue);
+}
+
+[data-md-color-scheme="slate"] .md-typeset h1,
+[data-md-color-scheme="slate"] .md-typeset h2 {
+  color: #ffffff;
+}

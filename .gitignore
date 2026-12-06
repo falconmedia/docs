@@ -1,0 +1,5 @@
+site/
+.venv/
+docs/modules/
+docs/index.md
+mkdocs.yml
