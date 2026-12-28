@@ -8,6 +8,10 @@ writes one page per repository from its README (plus its GitHub wiki, when it ha
 navigation in `mkdocs.yml`. Site settings live in `mkdocs.base.yml`. GitHub Actions builds and
 deploys the site on every push to `main` and once a day.
 
+A repository whose name extends another one is an add-on and becomes a subpage of it:
+`magento2-agentic-checkout-mollie` is published at `/modules/magento2-agentic-checkout/mollie/`, and its
+former address redirects there.
+
 ## Local build
 
 ```bash

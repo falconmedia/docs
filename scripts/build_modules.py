@@ -18,6 +18,7 @@ DOCS = ROOT / "docs"
 MODULES = DOCS / "modules"
 EXCLUDE = {"docs", ".github", "mage-os.nl"}
 MIN_REPOS = 5
+SITE = "https://docs.falconmedia.nl"
 
 CATEGORIES = [
     ("hyva", "Hyvä"),
@@ -66,7 +67,7 @@ def category(name):
 
 
 ACRONYMS = {"csp", "sri", "moq", "qty", "ci", "cd", "seo", "pwa", "api"}
-SPELLING = {"hyva": "Hyvä", "categorythumbs": "category thumbs", "mollie": "Mollie"}
+SPELLING = {"hyva": "Hyvä", "categorythumbs": "category thumbs", "mollie": "Mollie", "multisafepay": "MultiSafepay"}
 
 
 def title(name):
@@ -74,6 +75,25 @@ def title(name):
     words = [w.upper() if w in ACRONYMS else SPELLING.get(w, w) for w in words]
     text = " ".join(words)
     return text[0].upper() + text[1:]
+
+
+def find_parent(name, names):
+    """Return the longest other repository name this one extends, e.g. x-checkout for x-checkout-mollie."""
+    parents = [n for n in names if name.startswith(n + "-")]
+    return max(parents, key=len) if parents else None
+
+
+def redirect(old, new):
+    """Write a static page that forwards the former URL of a module page."""
+    target = MODULES / old
+    target.mkdir(parents=True, exist_ok=True)
+    url = f"/modules/{new}/"
+    (target / "index.html").write_text(
+        f'<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<title>Page moved</title>\n'
+        f'<link rel="canonical" href="{SITE}{url}">\n<meta http-equiv="refresh" content="0; url={url}">\n</head>\n'
+        f'<body><p>This page moved to <a href="{url}">{SITE}{url}</a>.</p></body>\n</html>\n',
+        "utf-8",
+    )
 
 
 def rewrite_links(markdown, repo, branch):
@@ -168,13 +188,18 @@ def wiki_pages(repo):
         return pages
 
 
-def page_header(repo, meta):
+def page_header(repo, meta, parent=None, children=()):
     rows = [f"**Repository:** [github.com/{ORG}/{repo['name']}]({repo['html_url']})"]
     if meta["package"]:
         rows.append(f"**Composer:** `composer require {meta['package']}`")
     if repo.get("license") and repo["license"].get("spdx_id") not in (None, "NOASSERTION"):
         rows.append(f"**License:** {repo['license']['spdx_id']}")
     rows.append(f"**Last update:** {repo['pushed_at'][:10]}")
+    if parent:
+        rows.append(f"**Add-on for:** [{parent['meta']['title']}](../index.md)")
+    if children:
+        links = ", ".join(f"[{c['label']}]({c['slug']}/index.md)" for c in children)
+        rows.append(f"**Add-ons:** {links}")
     intro = f"{repo['description']}\n\n" if repo.get("description") else ""
     return f"# {meta['title']}\n\n{intro}" + "  \n".join(rows) + "\n\n---\n\n"
 
@@ -188,33 +213,57 @@ def main():
         sys.exit(f"Only {len(repos)} repositories returned by the GitHub API; refusing to build an empty site.")
 
     MODULES.mkdir(parents=True, exist_ok=True)
-    for old in MODULES.glob("**/*.md"):
+    for old in [*MODULES.glob("**/*.md"), *MODULES.glob("**/index.html")]:
         old.unlink()
 
-    modules = []
+    modules = {}
     for repo in sorted(repos, key=lambda r: title(r["name"]).lower()):
         body = readme(repo["name"])
         if body is None:
             continue
-        branch = repo["default_branch"]
         meta = {"title": title(repo["name"]), "package": composer_name(repo["name"])}
-        wiki = wiki_pages(repo["name"])
-        target = MODULES / repo["name"]
-        target.mkdir(exist_ok=True)
-        (target / "index.md").write_text(page_header(repo, meta) + clean(body, repo["name"], branch), "utf-8")
-        pages = []
-        for name, text in wiki:
-            slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "page"
-            if slug in ("home", "index"):
-                slug, name = "wiki", "Wiki"
-            (target / f"{slug}.md").write_text(f"# {name}\n\n" + clean(text, repo["name"], branch), "utf-8")
-            pages.append((name, f"modules/{repo['name']}/{slug}.md"))
         meta["summary"] = repo.get("description") or summary(body)
-        modules.append({"repo": repo, "meta": meta, "category": category(repo["name"]), "wiki": pages})
+        modules[repo["name"]] = {
+            "repo": repo, "meta": meta, "body": body, "category": category(repo["name"]), "children": [],
+        }
 
-    write_index(modules)
-    write_config(modules)
+    top = []
+    for name, module in modules.items():
+        # One level deep: an add-on of an add-on is listed under the main module as well.
+        parent = find_parent(name, [n for n in modules if not find_parent(n, modules)])
+        module["parent"] = modules.get(parent)
+        module["slug"] = name[len(parent) + 1:] if parent else name
+        module["path"] = f"{parent}/{module['slug']}" if parent else name
+        module["label"] = title(module["slug"])
+        if parent:
+            modules[parent]["children"].append(module)
+        else:
+            top.append(module)
+
+    for name, module in modules.items():
+        write_module(name, module)
+        if module["parent"]:
+            redirect(name, module["path"])
+
+    write_index(top)
+    write_config(top)
     print(f"Generated {len(modules)} module pages.")
+
+
+def write_module(name, module):
+    """Write the README page and the wiki pages of one module."""
+    branch = module["repo"]["default_branch"]
+    target = MODULES / module["path"]
+    target.mkdir(parents=True, exist_ok=True)
+    header = page_header(module["repo"], module["meta"], module["parent"], module["children"])
+    (target / "index.md").write_text(header + clean(module["body"], name, branch), "utf-8")
+    module["wiki"] = []
+    for page, text in wiki_pages(name):
+        slug = re.sub(r"[^a-z0-9]+", "-", page.lower()).strip("-") or "page"
+        if slug in ("home", "index"):
+            slug, page = "wiki", "Wiki"
+        (target / f"{slug}.md").write_text(f"# {page}\n\n" + clean(text, name, branch), "utf-8")
+        module["wiki"].append((page, f"modules/{module['path']}/{slug}.md"))
 
 
 def write_index(modules):
@@ -226,12 +275,28 @@ def write_index(modules):
         parts.append(f"\n## {label}\n\n<div class=\"grid cards\" markdown>\n")
         for m in group:
             description = (m["meta"]["summary"] or "Documentation and installation notes.").strip()
+            if m["children"]:
+                links = ", ".join(f"[{c['label']}](modules/{c['path']}/index.md)" for c in m["children"])
+                description += f"\n\n    Add-ons: {links}"
             parts.append(
                 f"-   {CATEGORY_ICONS[label]} **[{m['meta']['title']}](modules/{m['repo']['name']}/index.md)**\n\n"
                 f"    ---\n\n    {description}\n"
             )
         parts.append("\n</div>\n")
     (DOCS / "index.md").write_text("\n".join(parts), "utf-8")
+
+
+def nav_entry(module, label, indent):
+    """Return the navigation lines of a module, with its wiki pages and add-ons nested below it."""
+    pad = " " * indent
+    index = f"modules/{module['path']}/index.md"
+    if not module["wiki"] and not module["children"]:
+        return [f"{pad}- {json.dumps(label)}: {index}"]
+    lines = [f"{pad}- {json.dumps(label)}:", f"{pad}    - Overview: {index}"]
+    lines += [f"{pad}    - {json.dumps(name)}: {path}" for name, path in module["wiki"]]
+    for child in module["children"]:
+        lines += nav_entry(child, child["label"], indent + 4)
+    return lines
 
 
 def write_config(modules):
@@ -243,14 +308,7 @@ def write_config(modules):
             continue
         lines.append(f"  - {json.dumps(label)}:")
         for m in group:
-            index = f"modules/{m['repo']['name']}/index.md"
-            if m["wiki"]:
-                lines.append(f"      - {json.dumps(m['meta']['title'])}:")
-                lines.append(f"          - Overview: {index}")
-                for name, path in m["wiki"]:
-                    lines.append(f"          - {json.dumps(name)}: {path}")
-            else:
-                lines.append(f"      - {json.dumps(m['meta']['title'])}: {index}")
+            lines.extend(nav_entry(m, m["meta"]["title"], 6))
     (ROOT / "mkdocs.yml").write_text("\n".join(lines) + "\n", "utf-8")
 
 
